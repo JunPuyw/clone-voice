@@ -8,6 +8,7 @@ import string
 import subprocess
 import sys
 import tempfile
+import threading
 from datetime import datetime
 
 import gradio as gr
@@ -222,14 +223,17 @@ def read_logs():
     with open(sys.stdout.log_file, "r") as f:
         return f.read()
 
+def MyThread1():
+    global XTTS_MODEL
+    XTTS_MODEL = load_model()
+
 
 if __name__ == "__main__":
 
     REFERENCE_AUDIO = os.path.join(SCRIPT_DIR, "audio.wav")
-
-    print("start loading model")
-    XTTS_MODEL = load_model()
-
+    t1 = threading.Thread(target=MyThread1, args=[])
+    t1.start()
+    
     with gr.Blocks() as demo:
         intro = """
         # Fake giọng Demo
@@ -295,3 +299,4 @@ if __name__ == "__main__":
         )
 
     demo.launch()
+
