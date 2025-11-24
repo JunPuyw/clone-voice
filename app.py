@@ -117,7 +117,7 @@ def normalize_vietnamese_text(text):
 
 def calculate_keep_len(text, lang):
     """Simple hack for short sentences"""
-    if lang in ["ja", "zh-cn"]:
+    if lang in ["ja", "zh"]:
         return -1
 
     word_count = len(text.split())
@@ -130,14 +130,14 @@ def calculate_keep_len(text, lang):
     return -1
 
 
-def run_tts(lang, tts_text, speaker_audio_file, normalize_text):
+def run_tts(lang, tts_text, speaker_audio_file, normalize_flag):
     global XTTS_MODEL, REF_AUDIO_CACHE
 
     if XTTS_MODEL is None:
-        return "Model đang được load. Vui lòng đợi !!", None, None
+        return "Model đang được load. Vui lòng đợi !!", None
 
     if not speaker_audio_file:
-        return "Cần giọng đọc mẫu !!!", None, None
+        return "Cần giọng đọc mẫu !!!", None
 
     print("Computing conditioning latents...")
 
@@ -153,9 +153,8 @@ def run_tts(lang, tts_text, speaker_audio_file, normalize_text):
             sound_norm_refs=XTTS_MODEL.config.sound_norm_refs,
         )
         REF_AUDIO_CACHE[cache_key_ref_audio] = (gpt_cond_latent, speaker_embedding)
-
-    tts_text = normalize_vietnamese_text(tts_text)
-
+    if normalize_flag:
+        tts_text = normalize_vietnamese_text(tts_text)
     # Split text by sentence
     if lang in ["ja", "zh-cn"]:
         sentences = tts_text.split("。")
@@ -190,7 +189,7 @@ def run_tts(lang, tts_text, speaker_audio_file, normalize_text):
         wav_chunks.append(torch.tensor(wav_chunk["wav"]))
 
     out_wav = torch.cat(wav_chunks, dim=0).unsqueeze(0)
-    gr_audio_id = os.path.basename(os.path.dirname(speaker_audio_file))
+    gr_audio_id = os.path.splitext(os.path.basename(speaker_audio_file))[0] 
     out_path = os.path.join(OUTPUT_DIR, f"{get_file_name(tts_text)}_{gr_audio_id}.wav")
     print("Saving output to ", out_path)
     torchaudio.save(out_path, out_wav, 24000)
@@ -203,10 +202,11 @@ class Logger:
     def __init__(self, filename="log.out"):
         self.log_file = filename
         self.terminal = sys.stdout
-        self.log = open(self.log_file, "w")
+        self.log = open(self.log_file, "w", encoding="utf-8")
 
     def write(self, message):
         self.terminal.write(message)
+        safe_msg = message.encode("utf-8", errors="ignore").decode("utf-8")   
         self.log.write(message)
 
     def flush(self):
@@ -309,5 +309,6 @@ if __name__ == "__main__":
             outputs=[progress_gen, tts_output_audio],
         )
 
-    demo.launch()
+    demo.launch(share=True)
+
 
